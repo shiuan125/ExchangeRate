@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { formatRate } from '../utils/format';
 import {
   APR_PRESETS,
@@ -19,6 +19,17 @@ import {
 } from '../utils/sinopacPromo';
 
 const DASH = '—';
+
+const APR_STORAGE_KEY = 'sinopac-promo-apr';
+
+/** 讀回上次輸入的年利率；不合法、讀不到（無痕模式）就用預設值 */
+function loadApr() {
+  try {
+    const saved = localStorage.getItem(APR_STORAGE_KEY);
+    if (saved && sanitizeInput(saved, 'apr') === saved && checkApr(saved) === 'ok') return saved;
+  } catch { /* private mode */ }
+  return DEFAULT_APR;
+}
 
 /** 匯差徽章：依正負號切換語意，絕不顯示「便宜 -0.4350 元」 */
 function DiffBadge({ result, isRateCustom }) {
@@ -63,7 +74,7 @@ export function SinopacPromoCalc({ liveSpotSell, boardTime = null, loading = fal
   const [usdInput, setUsdInput] = useState(DEFAULT_USD);
   // null = 跟隨即時牌告；字串 = 使用者手動微調（背景輪詢不覆蓋）
   const [customRateInput, setCustomRateInput] = useState(null);
-  const [aprInput, setAprInput] = useState(DEFAULT_APR);
+  const [aprInput, setAprInput] = useState(loadApr);
 
   const hasLive = Number.isFinite(liveSpotSell) && liveSpotSell > 0;
   const liveRateText = hasLive ? formatRate(liveSpotSell, 'USD', 'sinopac') : null;
@@ -78,6 +89,13 @@ export function SinopacPromoCalc({ liveSpotSell, boardTime = null, loading = fal
 
   const rateStatus = checkRate(rateInput);
   const aprStatus = checkApr(aprInput);
+
+  // 只記住合法的年利率，輸入到一半（空白、超出範圍）不覆蓋上次的值
+  useEffect(() => {
+    if (aprStatus !== 'ok') return;
+    try { localStorage.setItem(APR_STORAGE_KEY, aprInput); } catch { /* private mode */ }
+  }, [aprInput, aprStatus]);
+
   const liveFailed = !hasLive && !loading;
   // reason 只存在於 valid:false 分支，先收斂型別再讀
   const amountTooSmall = !result.valid && result.reason === 'amount_too_small';
