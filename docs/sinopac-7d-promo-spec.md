@@ -9,7 +9,7 @@
 ## 1. 背景與專案現況分析
 
 ### 1.1 功能目標
-在現有「永豐銀行（`#sinopac`）」匯率頁面中，新增**「永豐 7 天美金換匯優利定存試算」**區塊，協助使用者以當前永豐美金即期賣出匯率（支援手動微調）與活動年利率（預設 `7.2%`，支援快速切換如 `7.2%`、`8%` 及自訂輸入），透過「指定台幣金額（模式 A）」或「指定美元金額（模式 B）」雙向試算：
+新增獨立頁面 **`#sinopac-promo`「永豐 7 天美金換匯優利定存試算」**（由右上角控制膠囊的計算機 icon 進入），協助使用者以當前永豐美金即期賣出匯率（支援手動微調）與活動年利率（預設 `7.2%`，支援快速切換如 `7.2%`、`8%` 及自訂輸入），透過「指定台幣金額（模式 A）」或「指定美元金額（模式 B）」雙向試算：
 1. 實際投入台幣金額（TWD）與原始換得美金本金（USD）
 2. 7 天優利利息（USD，**以一年 360 天計息**）
 3. 7 天後領回總美金（USD）
@@ -44,28 +44,37 @@
 | `src/utils/sinopacPromo.js` | 純函式模組（零 React／Firebase 依賴）：定義常數、輸入字串清理與驗證、基於原生 `BigInt` 的精確十進位四捨五入核心試算函式 `calculateSinopacPromo`、金額／匯率格式化函式。 |
 | `src/utils/sinopacPromo.test.js` | `node:test` 單元測試：涵蓋模式 A／B 換算、360 天計息進位、IEEE 754 浮點誤差防範、極小額進位反超、0% 利率與非法輸入邊界測試。 |
 | `src/components/SinopacPromoCalc.jsx` | 試算器 UI 元件（Named export `SinopacPromoCalc`）：管理表單輸入狀態、即時牌告匯率自動同步／微調覆寫、雙向模式切換與計算結果渲染。 |
+| `src/components/PromoPage.jsx` | 優利試算獨立頁（Named export `PromoPage`）：頁首（標題「優利試算」＋盤況膠囊＋右上控制膠囊）、「← 回永豐匯率」連結、`<SinopacPromoCalc>` 與頁尾。 |
+| `src/components/HeaderControls.jsx` | 右上角控制膠囊共用元件：計算機 icon 連結（`href="#sinopac-promo"`）｜大字｜亮／深；在試算頁時 icon 以 `aria-current="page"` 反白。 |
+| `src/hooks/usePage.js` | 監聽 `hashchange` 回傳目前頁面 `'rates' \| 'promo'`，換頁時捲回頂端。 |
+| `src/utils/route.js` | `PROMO_HASH = '#sinopac-promo'` 與 `pageFromHash(hash)` 純函式。 |
+| `src/utils/route.test.js` | 路由解析單元測試（含 `#sinopac-promo` 不會被 `bankFromHash` 誤判為永豐匯率頁）。 |
 
 ### 2.2 修改檔案
 
 | 檔案路徑 | 修改內容摘要 |
 |---|---|
-| `src/hooks/useLiveRate.js` | 將內部 state 綁定所屬 `bank`（對齊 `src/hooks/useRateHistory.js` 的 `{ bank, data, error }` 模式），當 `state.bank !== bank` 時衍生回傳 `data: null, loading: true`，確保提升至 `App.jsx` 後切換銀行瞬間不會短暫暴露前一家銀行的匯率。 |
-| `src/components/LiveRatePanel.jsx` | 新增選配 prop `liveRate`（`{ data, error, loading, fetching }`）；若父層已傳入則直接使用，避免與試算器重複觸發 `useLiveRate` 讀取 Firestore。 |
-| `src/App.jsx` | 將 `useLiveRate(bank)` 提升至 `App` 頂層，傳入 `<LiveRatePanel>`；當 `bank === 'sinopac'` 時，於 `<LiveRatePanel>` 與 `<HistoryChart>` 之間渲染 `<SinopacPromoCalc>`。 |
-| `src/styles/global.css` | 新增 `/* SinopacPromoCalc */` 樣式分區，涵蓋表單輸入框、快捷膠囊按鈕、等效匯率主視覺區、2×2 結果網格，以及 `@media (max-width: 768px)` 手機版與 `[data-elder="true"]` 大字模式適配。 |
+| `src/hooks/useLiveRate.js` | 將內部 state 綁定所屬 `bank`（對齊 `src/hooks/useRateHistory.js` 的 `{ bank, data, error }` 模式），當 `state.bank !== bank` 時衍生回傳 `data: null, loading: true`，確保提升至 `App.jsx` 後切換銀行／頁面瞬間不會短暫暴露前一家銀行的匯率。 |
+| `src/components/LiveRatePanel.jsx` | 新增選配 prop `liveRate`（`{ data, error, loading, fetching }`）；若父層已傳入則直接使用，避免重複觸發 `useLiveRate` 讀取 Firestore。右上控制膠囊改用 `<HeaderControls>`。 |
+| `src/App.jsx` | 將 `useLiveRate` 提升至 `App` 頂層；`page === 'promo'` 時固定讀 `'sinopac'` 並只渲染 `<PromoPage>`（不顯示 `<HistoryChart>` 與底部 `<BankSwitch>`），否則維持原匯率看板。 |
+| `src/styles/global.css` | 新增 `/* SinopacPromoCalc */` 樣式分區（表單輸入框、快捷膠囊按鈕、等效匯率主視覺區、2×2 結果網格、手機版與大字模式適配），以及 `.promo-link`（計算機 icon）與 `.page-back`（返回連結）。 |
 
 ---
 
 ## 3. 資料流設計（Data Flow）
 
 ### 3.1 單一資料源與元件樹資料流
-為嚴格遵守專案「節省 Firestore 讀取配額、不重複輪詢」原則，將 `useLiveRate(bank)` 提升至 `App.jsx`，使即時匯率面板與優利定存試算共用同一份輪詢資料：
+為嚴格遵守專案「節省 Firestore 讀取配額、不重複輪詢」原則，將 `useLiveRate` 提升至 `App.jsx`，匯率看板與優利試算頁共用同一個 hook（同一時間只會有一份輪詢）：
 
 ```mermaid
 flowchart TD
-    FS[("Firestore: sinopac/realtime")] -->|"getDoc (營業中每60s)"| Hook["useLiveRate(bank) in App.jsx"]
-    Hook -->|"liveRate = { data, error, loading, fetching }"| Panel["LiveRatePanel (key=panel-sinopac)"]
-    Hook -->|"liveSpotSell = data?.usd?.spot?.sell"| Calc["SinopacPromoCalc (僅 bank === 'sinopac' 渲染)"]
+    Hash["URL hash"] -->|"usePage()"| Page{"page"}
+    Page -->|"'rates'"| BankArg["useLiveRate(bank)"]
+    Page -->|"'promo' (#sinopac-promo)"| SinoArg["useLiveRate('sinopac')"]
+    FS[("Firestore: sinopac/realtime")] -->|"getDoc (營業中每60s)"| SinoArg
+    BankArg -->|"liveRate"| Panel["LiveRatePanel (key=panel-bank)"]
+    SinoArg -->|"liveRate"| PromoPage["PromoPage"]
+    PromoPage -->|"liveSpotSell = data?.usd?.spot?.sell"| Calc["SinopacPromoCalc"]
     Calc -->|"自動同步 (isRateCustom === false)"| RateState["sellRateInput State"]
     User["使用者手動編輯匯率 / 模式 / 金額 / 利率"] --> Calc
     Calc -->|"useMemo 純函式計算"| Util["calculateSinopacPromo() in sinopacPromo.js"]
@@ -73,7 +82,7 @@ flowchart TD
 ```
 
 ### 3.2 `useLiveRate.js` 跨銀行狀態隔離調整
-原先 `App.jsx` 依賴 `<LiveRatePanel key={`panel-${bank}`} />` 重新掛載來清除舊銀行資料。將 `useLiveRate(bank)` 提升至 `App.jsx` 後，需比照 `useRateHistory.js` 作法，將結果與 `bank` 綁定：
+原先 `App.jsx` 依賴 `<LiveRatePanel key={`panel-${bank}`} />` 重新掛載來清除舊銀行資料。將 `useLiveRate` 提升至 `App.jsx` 後（從國泰頁點計算機進試算頁時，參數也會由 `'cathay'` 變為 `'sinopac'`），需比照 `useRateHistory.js` 作法，將結果與 `bank` 綁定：
 
 ```javascript
 // src/hooks/useLiveRate.js 狀態結構調整要點
@@ -142,6 +151,24 @@ return {
 export function LiveRatePanel({ bank = 'cathay', liveRate })
 ```
 
+#### `HeaderControls` (`src/components/HeaderControls.jsx`)
+```javascript
+/**
+ * @param {object} props
+ * @param {boolean} [props.promoActive=false] - 目前是否在優利試算頁（計算機 icon 反白、aria-current="page"）
+ */
+export function HeaderControls({ promoActive = false })
+```
+
+#### `PromoPage` (`src/components/PromoPage.jsx`)
+```javascript
+/**
+ * @param {object} props
+ * @param {{ data, error, loading, fetching }} props.liveRate - App 傳入的 useLiveRate('sinopac') 結果
+ */
+export function PromoPage({ liveRate })
+```
+
 #### `SinopacPromoCalc` (`src/components/SinopacPromoCalc.jsx`)
 ```javascript
 /**
@@ -168,7 +195,7 @@ export function SinopacPromoCalc({ liveSpotSell, boardTime = null, loading = fal
 - `YEAR_BASIS = 360`（美金計息基礎天數）
 - `DEFAULT_TWD = '100000'`、`TWD_PRESETS = ['50000', '100000', '300000', '500000']`（顯示標籤：`5萬`、`10萬`、`30萬`、`50萬`）
 - `DEFAULT_USD = '3000'`、`USD_PRESETS = ['1000', '3000', '5000', '10000']`（顯示標籤：`$1,000`、`$3,000`、`$5,000`、`$10,000`）
-- `DEFAULT_APR = '7.2'`、`APR_PRESETS = ['6.8', '7.2', '8', '10']`（顯示標籤：`6.8%`、`7.2%`、`8%`、`10%`；判斷按鈕 `aria-pressed` 時以數值相等比較，使手動輸入 `'8.0'` 時 `8%` 按鈕亦亮起）
+- `DEFAULT_APR = '7.2'`、`APR_PRESETS = ['11', '7.7', '7.2', '8']`（顯示標籤：`11%`、`7.7%`、`7.2%`、`8%`；判斷按鈕 `aria-pressed` 時以數值相等比較，使手動輸入 `'8.0'` 時 `8%` 按鈕亦亮起）
 
 ---
 
@@ -187,15 +214,17 @@ export function SinopacPromoCalc({ liveSpotSell, boardTime = null, loading = fal
 ```javascript
 /**
  * 將清理後的非負十進位數字字串轉為 { int: bigint, scale: number }
- * 例："32.565" -> { int: 32565n, scale: 3 }；"32." -> { int: 32n, scale: 0 }
+ * 例："32.565" -> { int: 32565n, scale: 3 }；"32." -> { int: 32n, scale: 0 }；".5" -> { int: 5n, scale: 1 }
+ * （接受小數點開頭，因為各輸入框的格式允許打出 ".5"）
  */
 export function parseDecimal(raw) {
   if (typeof raw !== 'string' && typeof raw !== 'number') return null;
+  if (typeof raw === 'number' && !Number.isFinite(raw)) return null;
   const cleaned = String(raw).replace(/,/g, '').trim();
-  if (!/^\d+(\.\d*)?$/.test(cleaned)) return null;
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(cleaned)) return null;
   const [intPart, fracRaw = ''] = cleaned.split('.');
   return {
-    int: BigInt(intPart + fracRaw),
+    int: BigInt((intPart || '0') + fracRaw),
     scale: fracRaw.length,
   };
 }
@@ -247,7 +276,7 @@ export function formatScaledBigInt(scaled, decimals) {
    $$\text{totalUsdCents} = \text{principalUsdCents} + \text{interestUsdCents}$$
 
 4. **實質等效匯率（回推匯率）與省下匯差**：
-   - **小數位數選定為固定 4 位**：永豐美金牌告本身已達小數點後 3 位（如 `32.565`）。若匯差只取 2 位小數，`7.2%`（省 `0.0455` 元）與 `8.0%`（省 `0.0506` 元）四捨五入後皆為 `0.05` 元，會導致使用者切換利率按鈕時看不出匯差變化。固定顯示 **4 位小數**（並於旁附註約合幾分或概數）可精準呈現差異且確保對帳一致。
+   - **小數位數選定為固定 4 位**：永豐美金牌告本身已達小數點後 3 位（如 `32.565`）。若匯差只取 2 位小數，`7.2%`（省 `0.0455` 元）與 `8.0%`（省 `0.0506` 元）四捨五入後皆為 `0.05` 元，會導致使用者切換利率按鈕時看不出匯差變化。固定顯示 **4 位小數**，可精準呈現差異且確保對帳一致。
    - 實質等效匯率（萬分之一元整數 `effectiveRateScaled4`）：
      $$\text{effectiveRateScaled4} = \text{round}\left(\frac{\text{actualTwdInt} \times 100 \times 10000}{\text{totalUsdCents}}\right)$$
    - 賣出匯率對齊萬分之一元整數 `sellRateScaled4`：
@@ -273,8 +302,8 @@ export function formatScaledBigInt(scaled, decimals) {
 
 1. **輸入字元即時過濾（`sanitizeInput`）**：
    - 移除千分位逗號 `,` 與空白，將全形數字 `０-９` 及全形句點 `．` 正規化為半形 `0-9` 與 `.`（方便手機中文輸入法使用者直接輸入）。
-   - **台幣金額框（模式 A）**：僅允許數字 `\d*`，最大長度 10 位（上限 `1,000,000,000` TWD，防止超大數撐破版面）。
-   - **美元金額框（模式 B）**：允許數字與至多 1 個小數點、小數點後最多 2 位 `^\d{0,8}(\.\d{0,2})?$`（上限 `100,000,000.00` USD）。
+   - **台幣金額框（模式 A）**：僅允許數字 `\d*`，最大長度 10 位（上限 `9,999,999,999` TWD，防止超大數撐破版面）。
+   - **美元金額框（模式 B）**：允許數字與至多 1 個小數點、小數點後最多 2 位 `^\d{0,8}(\.\d{0,2})?$`（上限 `99,999,999.99` USD）。
    - **賣出匯率框**：允許數字與至多 1 個小數點、小數點後最多 4 位 `^\d{0,3}(\.\d{0,4})?$`（合理範圍驗證：`1 <= rate <= 200`）。
    - **優利年利率框**：允許數字與至多 1 個小數點、小數點後最多 2 位 `^\d{0,3}(\.\d{0,2})?$`（合理範圍驗證：`0 <= apr <= 100`）。
 
@@ -284,8 +313,9 @@ export function formatScaledBigInt(scaled, decimals) {
 |---|---|---|
 | 使用者正在輸入小數點結尾（如 `'32.'`、`'7.'`） | 輸入框 `value` 原樣保留結尾 `.` 不吃字；計算時視為 `.0` 進行即時預覽。 | 正常顯示即時計算結果，不跳錯誤警告。 |
 | 任一欄位清空 `''` 或僅輸入 `'.'` | `calculateSinopacPromo` 回傳 `{ valid: false, reason: 'empty' }`。 | 結果數字區顯示 `'—'`（保持四宮格骨架高度，版面不塌陷跳動），不顯示紅字報錯。 |
-| 金額為 `0`、換算出美金本金 `< 0.01`（如輸入 `1` 台幣除以 `32.5` 得 `0.03`，若輸入 `0` 台幣則無效） | 若 `actualTwdInt === 0n` 或 `principalUsdCents === 0n`，回傳 `{ valid: false, reason: 'amount_too_small' }`。 | 結果區顯示 `'—'`，並於金額欄位下方顯示溫和提示：`請輸入有效換匯金額（換算後至少需達 US$ 0.01）`。 |
-| 賣出匯率超出合理範圍（`<= 0` 或 `> 200`） | 回傳 `{ valid: false, reason: 'invalid_rate' }`。 | 匯率框加上 `.is-invalid` 邊框提示：`請輸入合理的匯率數值（1 ~ 200）`。 |
+| 金額為 `0`、換算出美金本金 `< 0.01` 或換算台幣 `< 1`（如模式 B 輸入 `0.01` 美金 × `32.565` = `0.33` 元，四捨五入為 `0` 元） | 若 `actualTwdInt === 0n` 或 `principalUsdCents === 0n`，回傳 `{ valid: false, reason: 'amount_too_small' }`。 | 結果區顯示 `'—'`，並於金額欄位下方顯示溫和提示：`請輸入有效換匯金額（換算後至少需達 NT$ 1 及 US$ 0.01）`。 |
+| 金額為負數或非數字（如 `'-100'`、`'abc'`，正常輸入會先被 `sanitizeInput` 擋下） | 回傳 `{ valid: false, reason: 'invalid_amount' }`。 | 結果區顯示 `'—'`。 |
+| 賣出匯率超出合理範圍（`< 1` 或 `> 200`，例如 `0`、`0.5`、`201`） | 回傳 `{ valid: false, reason: 'invalid_rate' }`。 | 匯率框加上 `.is-invalid` 邊框提示：`請輸入合理的匯率數值（1 ~ 200）`。 |
 | 年利率超出合理範圍（`< 0` 或 `> 100`） | 回傳 `{ valid: false, reason: 'invalid_apr' }`；注意 **`apr = 0` 視為合法**（可檢視零息純換匯進位影響）。 | 利率框加上 `.is-invalid` 邊框提示：`年利率請輸入 0% ~ 100% 之間`。 |
 | 本金較小導致 7 天利息四捨五入為 `0.00` USD，或 `rateDiff < 0` | 視為有效計算（`valid: true`），依正負號切換匯差徽章語意，**絕不可顯示 `便宜 -0.4350 元`**。 | `rateDiff > 0`：綠色徽章 `▼ 較牌告便宜 0.0455 元`（若已微調匯率則顯示 `▼ 較設定匯率便宜 ...`）<br>`rateDiff === 0`：灰色徽章 `與換匯匯率持平`<br>`rateDiff < 0`：琥珀色徽章 `▲ 因小額進位影響，等效貴了 0.4350 元` |
 | 換算美金本金 `< 100` USD（低於常見銀行優利定存起存門檻） | **不阻擋試算**，照常輸出計算結果，額外回傳 `belowTypicalMin: true` 供提示。 | 於底部備註上方多顯示一行提示：`提醒：永豐換匯優利定存通常有最低起存門檻（依當期活動公告為準）。` |
@@ -294,25 +324,32 @@ export function formatScaledBigInt(scaled, decimals) {
 
 ## 6. UI 區塊配置、視覺規範與響應式設計
 
-### 6.1 頁面位置
-在 `src/App.jsx` 中，僅當 `bank === 'sinopac'` 時，將 `<SinopacPromoCalc>` 放置於即時匯率面板 `<LiveRatePanel>` 正下方、`<HistoryChart>` 上方，作為 `.page` 的直接子 `<section>`（自動繼承 `.page` 的 `gap: var(--s-7)` 與 `max-width: 720px` 單欄置中版面）：
+### 6.1 頁面位置與路由
+試算器為**獨立頁面**，URL hash 為 `#sinopac-promo`，不再嵌入永豐匯率頁（`#sinopac` 只保留匯率卡片與歷史走勢）。
+
+- **入口**：右上角控制膠囊（國泰、永豐、試算頁皆有）最左側新增計算機 icon，順序為 `計算機｜大｜亮／深`，計算機與「大」之間以 `1px var(--rule)` 細線分隔。icon 是 `<a href="#sinopac-promo">`，點擊會新增一筆瀏覽紀錄，瀏覽器「上一頁」可回到原頁。
+- **試算頁版面**：頁首標題「優利試算」＋盤況膠囊＋控制膠囊（計算機 icon 反白）→ `← 回永豐匯率`（連到 `#sinopac`）→ `<SinopacPromoCalc>` → 頁尾版號。不顯示歷史走勢與底部銀行切換列。
+- **換頁行為**：`usePage` 監聽 `hashchange`，頁面改變時 `window.scrollTo(0, 0)`。`bankFromHash('#sinopac-promo')` 仍回傳 `'cathay'`，所以試算頁一律以 `useLiveRate('sinopac')` 取得匯率，不依賴 `useBank`。
 
 ```jsx
 // src/App.jsx
 function App() {
   const [bank, setBank] = useBank();
-  const liveRate = useLiveRate(bank);
+  const page = usePage();
+  const isPromo = page === 'promo';
+  const liveRate = useLiveRate(isPromo ? 'sinopac' : bank);
+
+  if (isPromo) {
+    return (
+      <div className="page">
+        <PromoPage liveRate={liveRate} />
+      </div>
+    );
+  }
 
   return (
     <div className="page">
       <LiveRatePanel key={`panel-${bank}`} bank={bank} liveRate={liveRate} />
-      {bank === 'sinopac' && (
-        <SinopacPromoCalc
-          liveSpotSell={liveRate.data?.usd?.spot?.sell ?? null}
-          boardTime={liveRate.data?.boardTime ?? null}
-          loading={liveRate.loading}
-        />
-      )}
       <HistoryChart bank={bank} />
       <Footer />
       <BankSwitch bank={bank} onChange={setBank} />
@@ -325,9 +362,11 @@ function App() {
 
 #### 桌面版（`> 768px`）
 ```
-7 天美金換匯優利試算                                          ← <h2 class="section-title">
+優利試算  (● 即時 15:30)                       ( ▦ | 大 | ☀ ☾ ) ← 頁首：標題＋盤況膠囊＋控制膠囊
+← 回永豐匯率                                                  ← .page-back
+永豐 7 天美金換匯優利定存                                     ← <h2 class="section-title">
 ┌──────────────────────────────────────────────────────────┐
-│ ▎USD  換匯定存試算                     即時賣出價 32.565  │ ← .card-title (左側 3px --usd) + 右側匯率來源狀態
+│ ▎USD  換匯定存試算                       即時牌告 32.565  │ ← .card-title (左側 3px --usd) + 右側匯率來源狀態
 │                                                          │
 │ [      依台幣試算 (TWD)      |      依美金試算 (USD)    ] │ ← .segment (role="group" + aria-pressed)
 │                                                          │
@@ -337,11 +376,11 @@ function App() {
 │ └──────────────────────────────────────────────────────┘ │
 │ [ 5萬 ]  [ 10萬 ]  [ 30萬 ]  [ 50萬 ]                     │ ← .promo-presets 快捷金額按鈕
 │                                                          │
-│ 賣出即期匯率                  優利年利率                  │ ← .promo-params (2欄 Grid)
-│ ┌─────────────────────────┐  ┌─────────────────────────┐ │
-│ │ 32.565     [還原 32.565] │  │ 7.2                   % │ │ ← 手動微調時才顯示 [還原 32.565]
-│ └─────────────────────────┘  └─────────────────────────┘ │
-│                              [6.8%]  [7.2%]  [8%]  [10%] │ ← 利率快速選擇按鈕 (aria-pressed)
+│ 賣出即期匯率                    優利年利率                │ ← .promo-params (2欄 Grid)
+│ ┌───────────────────────────┐  ┌───────────────────────┐ │
+│ │ 32.565 [還原牌告 (32.565)]│  │ 7.2                 % │ │ ← 手動微調時才顯示 [還原牌告 (32.565)]
+│ └───────────────────────────┘  └───────────────────────┘ │
+│                               [11%]  [7.7%]  [7.2%]  [8%] │ ← 利率快速選擇按鈕 (aria-pressed)
 │                                                          │
 │ ──────────────────────────────────────────────────────── │ ← 1px solid var(--rule) 分隔線
 │                                                          │
@@ -362,8 +401,8 @@ function App() {
 
 #### 手機版（`<= 768px`，支援最小 `375px` 寬度無橫向捲軸）
 - 卡片內距由 `--s-5`（`24px`）縮減為 `--s-4`（`16px`）（與既有 `.card` 規則一致）。
-- `.segment` 自動撐滿全寬 `width: 100%`，兩顆模式切換鈕各佔 `50%`（`flex: 1`）。
-- `.promo-params`（賣出即期匯率／優利年利率）由左右雙欄改為**單欄上下堆疊**（`grid-template-columns: 1fr`），讓利率下方的 `[6.8%] [7.2%] [8%] [10%]` 四顆按鈕擁有完整寬度，不發生斷行擠壓。
+- `.segment` 自動撐滿全寬 `width: 100%`，兩顆模式切換鈕各佔 `50%`（`flex: 1`）。桌面版則維持依內容寬度、靠左（`.promo-segment { align-self: flex-start }`）。
+- `.promo-params`（賣出即期匯率／優利年利率）由左右雙欄改為**單欄上下堆疊**（`grid-template-columns: 1fr`），讓利率下方的 `[11%] [7.7%] [7.2%] [8%]` 四顆按鈕擁有完整寬度，不發生斷行擠壓。
 - 實質等效匯率與匯差徽章設為 `flex-wrap: wrap`，窄螢幕自動換行不溢出。
 - 結果區 `.promo-grid` 在一般手機模式下維持精巧 2×2 對齊；若開啟**長輩大字模式**（`[data-elder="true"]`），於 `<= 768px` 下改為 `grid-template-columns: 1fr` 單欄堆疊（比照 `global.css` 第 785 行 `.rate-pair` 規則），防止放大字級截斷數字。
 
@@ -371,7 +410,7 @@ function App() {
 1. **色彩紀律**：
    - 卡片底色 `var(--board)`、輸入框底色 `var(--paper)`、邊框 `1px solid var(--rule)`、聚焦外框 `var(--ink)`。
    - 只有正向收益／省下匯差使用 `var(--down)`（深綠：亮色 `#157A4A`／深色 `#3FB07E`，呼應買方匯率變便宜的綠色箭頭），利息金額 `+ US$ 4.30` 可用 `var(--down)` 點綴；小額進位反超時用 `var(--stale)`；欄位異常邊框用 `var(--up)`。禁止新增額外彩色裝飾。
-   - 不使用任何 SVG 圖示或插圖，全部以精準排版與文字傳達。
+   - 試算器內不使用任何 SVG 圖示或插圖，全部以精準排版與文字傳達。唯一例外是頁首控制膠囊的計算機入口 icon（16×16 線條 SVG，`stroke="currentColor"`，風格與亮／深切換 icon 一致）。
 2. **數字等寬紀律（`tabular-nums`）**：
    - 所有 `<input>`、快捷按鈕數字、等效匯率、匯差、台幣與美金結果數字，**一律加上 `.num` class**，確保調整數值時小數點與千分位完全不晃動。
    - 千分位與補零格式化（於 `src/utils/sinopacPromo.js` 實作）：
@@ -393,13 +432,15 @@ function App() {
 於 `src/styles/global.css` 新增獨立分區，建議類別命名如下：
 - `.promo-header`：`.card-title` 與右上角即時牌告狀態標籤（`.promo-rate-source`）的水平對齊列。
 - `.promo-body`：垂直堆疊容器（`display: flex; flex-direction: column; gap: var(--s-4)`）。
-- `.promo-field`：單一輸入欄位容器；內含 `.promo-input-wrap`（相對定位包裹 `<input class="promo-input num">` 與右側單位後綴 `.promo-unit` 或還原按鈕 `.promo-reset-btn`）。
+- `.promo-field`：單一輸入欄位容器；內含 `.promo-input-wrap`（外框、底色、聚焦與 `.is-invalid` 紅框都畫在 wrap 上；內部以 flex 排列 `<input class="promo-input num">`（`flex: 1`、無邊框）與右側單位 `.promo-unit` 或還原按鈕 `.promo-reset-btn`（`flex-shrink: 0`），按鈕隨字級變寬時輸入框自動縮短，不使用固定像素留白）。
 - `.promo-presets`：快捷膠囊按鈕列（`display: flex; flex-wrap: wrap; gap: var(--s-2)`），按鈕 `.promo-chip` 在 `[aria-pressed="true"]` 時改為 `background: var(--ink); color: var(--paper); border-color: var(--ink)`。
 - `.promo-params`：`display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-4)`（`<= 768px` 改為 `1fr`）。
 - `.promo-results`：以 `border-top: 1px solid var(--rule); padding-top: var(--s-5)` 與輸入區分隔。
 - `.promo-hero`：展示「實質等效匯率」主數字（`font-size: var(--t-hero)` 或 `clamp(2rem, 6vw, 2.75rem)`，略小於上方即時看板主數字以維持頁面主從層級，或使用 `--t-lg` 加粗）及右側 `.promo-diff-badge`（`--down` 綠底半透明膠囊，對齊既有 `.rate-badge` 的 `color-mix` 寫法）。
 - `.promo-grid`：2×2 結果明細網格（`display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-4)`），數值使用 `font-size: var(--t-lg)`（大字模式手機版轉為單欄）。
 - `.promo-note`：`font-size: var(--t-xs); color: var(--ink-light)` 計息基礎與免責說明。
+- `.promo-link`：控制膠囊內的計算機 icon 連結（30×30 圓形，大字模式 40×40），`[aria-current="page"]` 時 `background: var(--ink); color: var(--paper)`；`::after` 畫出與「大」之間的分隔線。
+- `.page-back`：試算頁「← 回永豐匯率」連結（`--t-sm`、`--ink-mid`，hover 加底線）。
 
 ---
 
@@ -419,11 +460,12 @@ function App() {
    - `apr = '0'` 合法，利息為 `0.00`。
    - 極小額 `usd = '1'`, `rate = '32.565'`, `apr = '7.2'` 時，`interestUsd = 0`、`actualTwd = 33`、`rateDiff = -0.435`（負值標記正確）。
    - 空字串、負數、`rate = '0'`、`apr = '150'` 回傳 `{ valid: false }` 且不拋出例外。
+7. **路由解析（`src/utils/route.test.js`）**：`#sinopac-promo` 對應 `'promo'`，其他 hash（含 `#sinopac`、大小寫不同）一律為 `'rates'`；`bankFromHash('#sinopac-promo')` 仍為 `'cathay'`。
 
 ### 7.2 整合與視覺驗收清單
 - [ ] `npm test`、`npm run lint`（`oxlint` 零錯誤零警告）、`npm run build` 皆通過。
-- [ ] 國泰頁（`/`）完全不顯示此試算區塊，且無多餘網路請求；切換至永豐頁（`/#sinopac`）正確顯示於匯率卡片與歷史走勢之間。
-- [ ] 開啟永豐頁時只發送 **1 次** `sinopac/realtime` Firestore 讀取，試算器自動帶入美金即期賣出價（3 位小數）。
+- [ ] 國泰頁（`/`）與永豐頁（`/#sinopac`）都不顯示試算區塊，右上控制膠囊皆有計算機 icon；點擊後進入 `/#sinopac-promo`，瀏覽器上一頁可返回原頁，「← 回永豐匯率」連到 `/#sinopac`。
+- [ ] 開啟試算頁（包含直接以 `/#sinopac-promo` 開啟）時只發送 **1 次** `sinopac/realtime` Firestore 讀取，試算器自動帶入美金即期賣出價（3 位小數）；試算頁不載入歷史走勢資料。
 - [ ] 手動修改試算匯率後，顯示「還原牌告」按鈕，且背景輪詢不會覆蓋使用者輸入值；點擊「還原牌告」可立即恢復同步。
 - [ ] UI 明確標註「以 360 天計息」，切換 `7.2%`、`8%` 等快速按鈕時，選中態與計算結果即時更新。
 - [ ] 在亮色／深色主題、長輩大字模式、以及手機 `375px` 寬度下，無破版、無橫向捲軸、對比度清晰、點擊輸入框不觸發 iOS 自動放大。

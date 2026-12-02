@@ -8,9 +8,10 @@
 
 建立一個查詢美金（USD）與日圓（JPY）匯率的網站，功能包含：
 
-1. **即時匯率** — 顯示當前報價的現金買入/賣出、即期買入/賣出四組數字
-2. **歷史匯率走勢圖** — 折線圖，可切換「即期」與「現金」兩種模式
+1. **即時匯率** — 顯示國泰／永豐當前報價的現金買入/賣出、即期買入/賣出（USD、JPY、GBP，英鎊僅即期）
+2. **歷史匯率走勢圖** — 折線圖，可切換「即期」與「現金」兩種模式與不同幣別／區間
 3. **每日自動歸檔** — 每日排程抓取當日最後報價寫入資料庫
+4. **永豐 7 天美金換匯優利定存試算** — 獨立頁 `#sinopac-promo` 雙向試算換匯本金、360 天計息與實質等效匯率（詳細規格見 `docs/sinopac-7d-promo-spec.md`）
 
 **線上部署目標**：Vercel
 
@@ -194,31 +195,52 @@ scripts/sync-calendar.js（GitHub Actions cron） --> TaiwanCalendar --> Firesto
 
 ```
 /
+├── docs/
+│   └── sinopac-7d-promo-spec.md # 永豐 7 天美金換匯優利定存試算規格書
 ├── scripts/
 │   ├── sync-rates.js            # 每日歸檔寫入腳本（GAS 排程 / 手動執行）
-│   └── sync-calendar.js         # 台灣行事曆同步腳本（GitHub Actions cron）
+│   ├── sync-calendar.js         # 台灣行事曆同步腳本（GitHub Actions cron）
+│   └── gen-icons.cjs            # PWA 圖示產生腳本
 ├── src/
 │   ├── main.jsx
 │   ├── App.jsx
-│   ├── firebase.js             # Firebase 初始化
+│   ├── firebase.js              # Firebase 初始化
 │   ├── components/
-│   │   ├── LiveRatePanel.jsx   # 即時匯率面板
-│   │   ├── RateCard.jsx        # 單一幣別卡片
-│   │   ├── HistoryChart.jsx    # 歷史折線圖
-│   │   ├── MarketStatus.jsx    # 資料更新狀態指示
-│   │   └── BankSwitch.jsx      # 國泰／永豐切換
+│   │   ├── LiveRatePanel.jsx    # 即時匯率面板
+│   │   ├── RateCard.jsx         # 單一幣別卡片
+│   │   ├── HistoryChart.jsx     # 歷史折線圖
+│   │   ├── MarketStatus.jsx     # 資料更新狀態指示
+│   │   ├── HeaderControls.jsx   # 右上角控制膠囊（優利試算入口｜大字｜亮／深）
+│   │   ├── ElderModeToggle.jsx  # 長輩大字模式切換鈕
+│   │   ├── ThemeToggle.jsx      # 亮／深色主題切換鈕
+│   │   ├── BankSwitch.jsx       # 國泰／永豐浮動切換列
+│   │   ├── PromoPage.jsx        # 永豐 7 天換匯優利試算獨立頁（#sinopac-promo）
+│   │   ├── SinopacPromoCalc.jsx # 換匯優利定存試算器元件
+│   │   └── Footer.jsx           # 頁尾版本資訊
 │   ├── hooks/
-│   │   ├── useLiveRate.js      # 輪詢即時匯率
-│   │   ├── useHistory.js       # 讀取單一年份歷史資料
-│   │   ├── useRateHistory.js   # 跨兩年歷史資料（依銀行選 collection）
-│   │   └── useBank.js          # 目前銀行（URL hash：#sinopac = 永豐）
+│   │   ├── useLiveRate.js       # 輪詢即時匯率（跨銀行狀態隔離）
+│   │   ├── useHistory.js        # 讀取單一年份歷史資料
+│   │   ├── useRateHistory.js    # 跨兩年歷史資料（依銀行選 collection）
+│   │   ├── useBank.js           # 目前銀行（URL hash：#sinopac = 永豐）
+│   │   ├── usePage.js           # 目前頁面（URL hash：#sinopac-promo = 優利試算）
+│   │   ├── useTheme.js          # 亮／深色主題狀態與持久化
+│   │   ├── useElderMode.js      # 大字模式狀態與持久化
+│   │   ├── useChartColors.js    # Recharts 主題色同步讀取
+│   │   ├── useFlip.js           # 匯率變動翻牌動畫觸發
+│   │   └── useOnlineStatus.js   # 瀏覽器連線狀態監聽
 │   ├── utils/
-│   │   ├── boardTime.js        # boardTime 解析
-│   │   ├── market.js           # 更新時段判斷
-│   │   ├── taiwanCalendar.js   # 台灣行事曆（國定假日／補班日）快取與抓取
-│   │   ├── bank.js             # 銀行 ⇄ URL hash、歷史 collection
-│   │   ├── chartData.js        # 走勢圖資料（濾掉缺值的日子）
-│   │   └── sinopacRate.js      # sinopac/realtime 轉成前端資料形狀
+│   │   ├── boardTime.js         # boardTime 解析
+│   │   ├── market.js            # 更新時段判斷
+│   │   ├── taiwanCalendar.js    # 台灣行事曆（國定假日／補班日）快取與抓取
+│   │   ├── date.js              # 台北時區日期工具
+│   │   ├── cache.js             # 非同步讀取快取與併發共用（含 cache.test.js）
+│   │   ├── bank.js              # 銀行 ⇄ URL hash、歷史 collection（含 bank.test.js）
+│   │   ├── route.js             # 頁面路由 hash 解析（含 route.test.js）
+│   │   ├── format.js            # 幣別／銀行小數位數與四捨五入格式化（含 format.test.js）
+│   │   ├── rateBadge.js         # 近 N 天最低／最高徽章計算（含 rateBadge.test.js）
+│   │   ├── chartData.js         # 走勢圖資料過濾（含 chartData.test.js）
+│   │   ├── sinopacRate.js       # sinopac/realtime 資料格式轉換（含 sinopacRate.test.js）
+│   │   └── sinopacPromo.js      # 永豐 7 天優利定存 BigInt 精確試算（含 sinopacPromo.test.js）
 │   └── styles/
 │       └── global.css
 ├── .github/workflows/
@@ -227,6 +249,9 @@ scripts/sync-calendar.js（GitHub Actions cron） --> TaiwanCalendar --> Firesto
 ├── public/
 ├── .env.example
 ├── .gitignore
+├── .oxlintrc.json
+├── DESIGN.md
+├── SPEC.md
 ├── firestore.rules
 ├── index.html
 ├── package.json

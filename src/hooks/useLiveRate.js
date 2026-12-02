@@ -76,11 +76,12 @@ async function fetchFromSinopac() {
   return mapSinopacRealtime(snap.data());
 }
 
-/** @param {'cathay' | 'sinopac'} bank */
+/**
+ * @param {'cathay' | 'sinopac'} bank
+ * 狀態綁定所屬銀行（對齊 useRateHistory）：切換銀行後、新資料回來前不回傳前一家銀行的匯率
+ */
 export function useLiveRate(bank = 'cathay') {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState({ bank: null, data: null, error: null, loading: true });
   const [fetching, setFetching] = useState(false);
   const timer = useRef(null);
 
@@ -91,11 +92,18 @@ export function useLiveRate(bank = 'cathay') {
       if (alive) setFetching(true);
       try {
         const j = await source();
-        if (alive) { setData(j); setError(null); }
+        if (alive) setState({ bank, data: j, error: null, loading: false });
       } catch (e) {
-        if (alive) setError(e.message);
+        if (alive) {
+          setState((prev) => ({
+            bank,
+            data: prev.bank === bank ? prev.data : null,
+            error: e.message,
+            loading: false,
+          }));
+        }
       } finally {
-        if (alive) { setLoading(false); setFetching(false); }
+        if (alive) setFetching(false);
       }
     };
 
@@ -133,5 +141,11 @@ export function useLiveRate(bank = 'cathay') {
     };
   }, [bank]);
 
-  return { data, error, loading, fetching };
+  const isCurrentBank = state.bank === bank;
+  return {
+    data: isCurrentBank ? state.data : null,
+    error: isCurrentBank ? state.error : null,
+    loading: isCurrentBank ? state.loading : true,
+    fetching,
+  };
 }
