@@ -6,12 +6,12 @@
 export const PROMO_DAYS = 7;
 export const YEAR_BASIS = 360;
 
-export const DEFAULT_TWD = '100000';
-export const TWD_PRESETS = ['50000', '100000', '300000', '500000'];
-export const TWD_PRESET_LABELS = { 50000: '5萬', 100000: '10萬', 300000: '30萬', 500000: '50萬' };
+export const DEFAULT_TWD = '10000';
+export const TWD_PRESETS = ['10000', '15000', '20000', '50000'];
+export const TWD_PRESET_LABELS = { 10000: '1萬', 15000: '1.5萬', 20000: '2萬', 50000: '5萬' };
 
-export const DEFAULT_USD = '3000';
-export const USD_PRESETS = ['1000', '3000', '5000', '10000'];
+export const DEFAULT_USD = '500';
+export const USD_PRESETS = ['500', '1000', '2000', '3000'];
 
 export const DEFAULT_APR = '7.2';
 export const APR_PRESETS = ['11', '7.7', '7.2', '8'];
