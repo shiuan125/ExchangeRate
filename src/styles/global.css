@@ -462,6 +462,50 @@ body {
   border-radius: 999px;
 }
 
+/* 優利試算入口：計算機 icon，與大字鈕之間用細線分隔 */
+.promo-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin-right: 3px;
+  border-radius: 999px;
+  color: var(--ink-light);
+  transition: color 140ms ease, background 140ms ease;
+}
+
+.promo-link::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: 6px;
+  bottom: 6px;
+  border-right: 1px solid var(--rule);
+}
+
+.promo-link:hover {
+  color: var(--ink);
+}
+
+.promo-link[aria-current="page"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.page-back {
+  display: inline-block;
+  font-size: var(--t-sm);
+  color: var(--ink-mid);
+  text-decoration: none;
+}
+
+.page-back:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
 .elder-toggle {
   display: inline-flex;
   align-items: center;
@@ -680,6 +724,250 @@ body {
 }
 
 /* ==========================================================================
+   SinopacPromoCalc —— 永豐 7 天美金換匯優利定存試算
+   ========================================================================== */
+
+.promo-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+  margin-bottom: var(--s-5);
+}
+
+.promo-card-title {
+  margin-bottom: 0;
+}
+
+.promo-rate-source {
+  font-size: var(--t-xs);
+  color: var(--ink-light);
+  white-space: nowrap;
+}
+
+.promo-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.promo-segment {
+  align-self: flex-start;
+}
+
+.promo-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+/* 外框畫在 wrap 上，輸入框、單位、還原按鈕以 flex 自然排列，
+   按鈕隨字級變寬時輸入框自動縮短，不需要固定像素留白 */
+.promo-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding-right: var(--s-3);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  transition: border-color 120ms ease;
+}
+
+.promo-input-wrap:focus-within {
+  border-color: var(--ink);
+}
+
+.promo-input-wrap:has(.promo-input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.promo-input-wrap.is-invalid {
+  border-color: var(--up);
+}
+
+.promo-input-wrap:has(.promo-reset-btn) {
+  padding-right: 6px;
+}
+
+.promo-input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  /* 至少 16px，避免 iOS Safari 點擊輸入框時自動放大 */
+  font-size: max(16px, var(--t-md));
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: var(--s-3) 0 var(--s-3) var(--s-3);
+}
+
+.promo-input::placeholder {
+  color: var(--ink-light);
+  font-family: var(--font-ui);
+  letter-spacing: 0;
+}
+
+.promo-input:focus,
+.promo-input:focus-visible {
+  outline: none;
+}
+
+.promo-unit {
+  flex-shrink: 0;
+  font-family: var(--font-num);
+  font-size: var(--t-sm);
+  color: var(--ink-light);
+  pointer-events: none;
+}
+
+.promo-reset-btn {
+  flex-shrink: 0;
+  font-size: var(--t-micro);
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--rule-bold);
+  background: var(--board);
+  color: var(--ink-mid);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.promo-reset-btn:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.promo-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.promo-chip {
+  font-size: var(--t-sm);
+  padding: 4px var(--s-3);
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  background: var(--board);
+  color: var(--ink-mid);
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+}
+
+.promo-chip:hover {
+  border-color: var(--rule-bold);
+  color: var(--ink);
+}
+
+.promo-chip[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.promo-params {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s-4);
+}
+
+.promo-hint {
+  margin: 0;
+  font-size: var(--t-xs);
+  color: var(--ink-light);
+}
+
+.promo-hint--error {
+  color: var(--up);
+}
+
+.promo-results {
+  border-top: 1px solid var(--rule);
+  padding-top: var(--s-5);
+  margin-top: var(--s-1);
+}
+
+.promo-hero {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+  margin: var(--s-1) 0 var(--s-5);
+}
+
+.promo-hero-rate {
+  font-size: clamp(2rem, 6vw, 2.75rem);
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.promo-diff-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.promo-diff-badge--save {
+  color: var(--down);
+  background: color-mix(in srgb, var(--down) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--down) 35%, transparent);
+}
+
+.promo-diff-badge--loss {
+  color: var(--stale);
+  background: color-mix(in srgb, var(--stale) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--stale) 35%, transparent);
+}
+
+.promo-diff-badge--flat {
+  color: var(--ink-mid);
+  background: color-mix(in srgb, var(--flat) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--flat) 35%, transparent);
+}
+
+.promo-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s-4);
+}
+
+.promo-grid-item {
+  min-width: 0;
+}
+
+.promo-grid-value {
+  display: block;
+  margin-top: var(--s-1);
+  font-size: var(--t-lg);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.promo-grid-value--accent {
+  color: var(--down);
+}
+
+.promo-note {
+  margin: 0;
+  font-size: var(--t-xs);
+  color: var(--ink-light);
+}
+
+.promo-note--warn {
+  color: var(--stale);
+}
+
+/* ==========================================================================
    Responsive
    ========================================================================== */
 
@@ -708,6 +996,14 @@ body {
 
   .chart-controls {
     flex-direction: column;
+  }
+
+  .promo-segment {
+    align-self: stretch;
+  }
+
+  .promo-params {
+    grid-template-columns: 1fr;
   }
 
   .chart-wrap {
@@ -776,6 +1072,7 @@ body {
 }
 
 [data-elder="true"] .segment--theme button,
+[data-elder="true"] .promo-link,
 [data-elder="true"] .elder-toggle {
   width: 40px;
   height: 40px;
@@ -791,5 +1088,15 @@ body {
   [data-elder="true"] .rate-pair > div + div {
     padding-top: var(--s-4);
     border-top: 1px solid var(--rule);
+  }
+}
+
+[data-elder="true"] .promo-input-wrap {
+  border-width: 2px;
+}
+
+@media (max-width: 768px) {
+  [data-elder="true"] .promo-grid {
+    grid-template-columns: 1fr;
   }
 }
