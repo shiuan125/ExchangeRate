@@ -4,6 +4,10 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
+  build: {
+    // 維持 Vite 5 的瀏覽器支援基準（Vite 7 預設提高到 Chrome 107 / Safari 16），照顧長輩模式使用者的舊裝置
+    target: ['chrome87', 'edge88', 'firefox78', 'safari14'],
+  },
   plugins: [
     react(),
     VitePWA({

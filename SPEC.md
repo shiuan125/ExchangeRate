@@ -21,7 +21,8 @@
 
 | 層級 | 技術 | 說明 |
 |---|---|---|
-| 前端框架 | React 18 + Vite | 純 SPA，無 SSR 需求 |
+| 前端框架 | React 18 + Vite 7 | 純 SPA，無 SSR 需求；開發／建置需 Node `^20.19.0 \|\| >=22.12.0` |
+| 瀏覽器支援 | Chrome 87+ / Edge 88+ / Firefox 78+ / Safari 14+（iOS 14+） | `vite.config.js` 的 `build.target` 明確指定，維持 Vite 5 的基準，不跟隨 Vite 7 預設（Chrome 107 / Safari 16） |
 | 路由 | 不需要 | 單頁應用 |
 | 圖表 | Recharts | 折線圖 |
 | 資料庫 | Google Cloud Firestore | NoSQL，免費額度充足 |
